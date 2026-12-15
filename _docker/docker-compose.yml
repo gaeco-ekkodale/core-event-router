@@ -1,0 +1,110 @@
+# Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+#
+# This file is part of the gaeco platform system.
+#
+# Use of this file is governed by the terms of the license
+# in LICENSE.md at the root of this repository.
+# Unauthorized copying, modification, distribution, or use of this file,
+# via any medium, is strictly prohibited except as expressly permitted
+# under that license.
+
+services:
+  event-router-postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eventrouter
+      POSTGRES_USER: eventrouter
+      POSTGRES_PASSWORD: ${EVENTROUTER_POSTGRES_PASSWORD}
+    volumes:
+      - type: bind
+        source: ${VOLUME_BASE_PATH}/eventrouter/postgres
+        target: /var/lib/postgresql
+    networks:
+      - internal
+    healthcheck:
+      # Every check starts a process in the container: often while starting, rarely once healthy.
+      test: ["CMD-SHELL", "pg_isready -U eventrouter -d eventrouter"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+      start_interval: 2s
+
+  event-router-server:
+    image: ${IMAGE_BASE_PATH}/event-router-server:${EVENTROUTER_SERVER_TAG}
+    restart: unless-stopped
+    environment:
+      Postgres__Host: event-router-postgres
+      Postgres__Port: 5432
+      # The router's own database in the same server; the router creates it at the start.
+      Postgres__Database: eventrouter_v3
+      Postgres__User: eventrouter
+      Postgres__Password: ${EVENTROUTER_POSTGRES_PASSWORD}
+      # The client core-event-router; the platform host creates it with this secret (label app.client.secret).
+      KEYCLOAK_CLIENT_ID: core-event-router
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      # Kafka: the broker and the token endpoint. The router logs in with KEYCLOAK_CLIENT_ID and
+      # KEYCLOAK_CLIENT_SECRET. Topics, consumer groups and tuning are fixed in the service.
+      Kafka__Address: ${KAFKA_ADDRESS}
+      # Fetched inside the Docker network; the token still names the public Keycloak URL as issuer.
+      Kafka__TokenEndpoint: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
+      # Keycloak: the realm whose bearer tokens guard the debug API, for admins of the router's client.
+      Keycloak__ServerUrl: https://${KEYCLOAK_SERVER_HOSTNAME}
+      Keycloak__Realm: ${KEYCLOAK_REALM}
+    networks:
+      - internal
+      - gaeco-network
+      - traefik-proxy
+    depends_on:
+      event-router-postgres:
+        condition: service_healthy
+    healthcheck:
+      # Every check starts a process in the container: often while starting, rarely once healthy.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/80 && echo -e 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+      start_interval: 2s
+    labels:
+      # The client core-event-router with Kafka access, no inbox; its role admin opens the debug API. The
+      # AppOrchestrator generates KEYCLOAK_CLIENT_SECRET as a field of the package.
+      - "app.client=core-event-router"
+      - "app.client.secret=${KEYCLOAK_CLIENT_SECRET}"
+      - "app.client.kafka=true"
+      - "app.client.role.admin=Darf den Event Router untersuchen, Konflikte lösen und Testereignisse senden"
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-proxy"
+      - "traefik.http.routers.${STACK_NAME}-server.rule=Host(`eventrouter.api.${DOMAIN}`)"
+      - "traefik.http.routers.${STACK_NAME}-server.entrypoints=https"
+      - "traefik.http.routers.${STACK_NAME}-server.tls.certresolver=letsencrypt"
+      - "traefik.http.services.${STACK_NAME}-server.loadbalancer.server.port=80"
+      - "traefik.http.routers.${STACK_NAME}-server.tls=true"
+
+  # The debug view as a gaeco plugin of the client core-event-router; the AppOrchestrator registers it with
+  # the PluginHost by these labels.
+  event-router-client:
+    image: ${IMAGE_BASE_PATH}/event-router-client:${EVENTROUTER_CLIENT_TAG}
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: https://eventrouter.api.${DOMAIN}
+    networks:
+      - gaeco-network
+    labels:
+      "app.client": "core-event-router"
+      "app.mfe.displayName": "Event Router"
+      "app.mfe.description": "What the event router decided about the graph claims of every module"
+      "app.mfe.iconPath": "/eventrouter.svg"
+      "app.mfe.entrypointPath": "/assets/remoteEntry.js"
+      "app.mfe.exposedModule": "App"
+      "app.mfe.route": "${MOUNT_ROUTE}"
+
+networks:
+  internal:
+  gaeco-network:
+    name: ${ENVIRONMENT_NETWORK}
+    external: true
+  traefik-proxy:
+    name: ${TRAEFIK_NETWORK}
+    external: true

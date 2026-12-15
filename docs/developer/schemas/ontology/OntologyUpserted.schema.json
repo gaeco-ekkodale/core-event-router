@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OntologyUpserted",
+  "description": "Body of a message with ce_type OntologyUpserted on ekkodale.gaeco.core-ontology.public.ontologies. Headers: CloudEvents 1.0, Kafka binary content mode. The full state of an ontology. A consumer replaces everything it holds for the ontology with it.",
+  "type": "object",
+  "properties": {
+    "OntologyId": {
+      "description": "The OntologyService id of the ontology; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Name": {
+      "description": "The display name of the ontology in gaeco (the file name without extension).",
+      "type": "string"
+    },
+    "Classes": {
+      "description": "The classes with label and superclasses, ordered by Uri.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "A class of the ontology: an IRI declared as owl:Class or rdfs:Class, or used as subject or object of rdfs:subClassOf.",
+        "type": "object",
+        "properties": {
+          "Uri": {
+            "description": "The IRI of the class.",
+            "type": "string"
+          },
+          "Label": {
+            "description": "The rdfs:label: an English one (language tag en or en-*), else one without language tag, else any; among several the first by value (ordinal). Absent if the class has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SubClassOf": {
+            "description": "The direct superclasses (rdfs:subClassOf with an IRI object), ordered. Consumers that need the transitive hierarchy resolve it themselves, across all ontologies.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "Uri"
+        ]
+      }
+    },
+    "Predicates": {
+      "description": "The predicates with label, ordered by Uri.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "A predicate of the ontology, whether or not it has relations: an IRI declared as owl:ObjectProperty, or as rdf:Property unless also declared as owl:DatatypeProperty or owl:AnnotationProperty.",
+        "type": "object",
+        "properties": {
+          "Uri": {
+            "description": "The IRI of the predicate.",
+            "type": "string"
+          },
+          "Label": {
+            "description": "The rdfs:label, chosen like the Label of a class.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "Uri"
+        ]
+      }
+    },
+    "Relations": {
+      "description": "The allowed relations, at most one per predicate, ordered by PropertyUri.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "The relations a predicate allows between classes, as subject, predicate and object like a relation on the graph state topics, with the subjects and objects as lists.",
+        "type": "object",
+        "properties": {
+          "Subjects": {
+            "description": "The subject classes, ordered.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "PropertyUri": {
+            "description": "The IRI of the predicate, listed in Predicates.",
+            "type": "string"
+          },
+          "Objects": {
+            "description": "The object classes, ordered.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "Subjects",
+          "PropertyUri",
+          "Objects"
+        ]
+      }
+    }
+  },
+  "required": [
+    "OntologyId",
+    "Name"
+  ]
+}

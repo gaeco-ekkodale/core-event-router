@@ -1,0 +1,65 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Lets the PackageVersion entries below also pin vulnerable transitive packages. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <!-- Gaeco.Pipelines.Build is referenced as 1.*: every repo builds with the newest 1.x. -->
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+  </PropertyGroup>
+
+  <ItemGroup Label="ASP.NET Core / EF Core">
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+
+  <ItemGroup Label="Messaging">
+    <PackageVersion Include="Confluent.Kafka" Version="2.16.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="gaeco contracts and projections">
+    <PackageVersion Include="Gaeco.Access.Projection" Version="0.9.5-dev.5" />
+    <PackageVersion Include="Gaeco.Guideline.Projection" Version="0.9.5-dev.3" />
+    <PackageVersion Include="Gaeco.Ontology.Projection" Version="0.9.5-dev.3" />
+    <PackageVersion Include="Gaeco.UseCase.Projection" Version="0.9.5-dev.3" />
+  </ItemGroup>
+
+  <ItemGroup Label="gaeco service contracts (JSON Schemas in docs/developer/schemas)">
+    <PackageVersion Include="Gaeco.Access.Contracts" Version="0.9.5-dev.5" />
+    <PackageVersion Include="Gaeco.Guideline.Contracts" Version="0.9.5-dev.3" />
+    <PackageVersion Include="Gaeco.Ontology.Contracts" Version="0.9.5-dev.3" />
+    <PackageVersion Include="Gaeco.UseCase.Contracts" Version="0.9.5-dev.3" />
+  </ItemGroup>
+
+  <ItemGroup Label="Microsoft.Extensions (projections)">
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+  </ItemGroup>
+
+  <!-- Transitive pins: patched versions of packages that only arrive transitively with known advisories. -->
+  <ItemGroup>
+    <!-- via Microsoft.AspNetCore.Authentication.JwtBearer -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup Label="Build (Nuke)">
+    <!-- Shared build of the gaeco repos; brings NUKE and the patched transitive versions. -->
+    <PackageVersion Include="Gaeco.Pipelines.Build" Version="1.*" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="coverlet.msbuild" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="Testcontainers.Kafka" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+</Project>

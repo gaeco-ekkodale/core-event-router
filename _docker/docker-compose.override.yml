@@ -1,0 +1,50 @@
+# Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+#
+# This file is part of the gaeco platform system.
+#
+# Use of this file is governed by the terms of the license
+# in LICENSE.md at the root of this repository.
+# Unauthorized copying, modification, distribution, or use of this file,
+# via any medium, is strictly prohibited except as expressly permitted
+# under that license.
+
+# Local development: host ports, http URLs inside the Docker network and build-from-source.
+# `docker compose up` merges this file with docker-compose.yml, and the job package of
+# tools-app-registry merges both into the packaged -local variant.
+name: eventrouter
+services:
+  event-router-postgres:
+    restart: "no"
+    ports:
+      - "127.0.0.1:5462:5432"
+
+  event-router-server:
+    build:
+      # Repository root, so Directory.Packages.props and global.json are part of the context.
+      context: ..
+      dockerfile: Server/Api/Dockerfile
+      secrets:
+        - nugetconfig
+    restart: "no"
+    ports:
+      - "127.0.0.1:5260:80"
+    environment:
+      Keycloak__ServerUrl: ${KEYCLOAK_URL}
+      # The browser reaches Keycloak at another address; the tokens name that one as issuer.
+      Keycloak__PublicUrl: http://${KEYCLOAK_SERVER_HOSTNAME}
+
+  event-router-client:
+    build:
+      context: ../Client
+      dockerfile: _docker/Dockerfile
+    restart: "no"
+    ports:
+      - "127.0.0.1:5261:80"
+    environment:
+      VITE_API_URL: http://localhost:5260
+
+secrets:
+  nugetconfig:
+    # The shared nuget.config of the Gaeco repository, whose submodule the router is, as in the other services;
+    # it names the gaeco feed the Gaeco.* packages come from.
+    file: ../../_docker/docker-compose-files/nuget.config

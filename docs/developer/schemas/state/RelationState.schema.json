@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RelationState",
+  "description": "Body of a state topic message with ce_type RelationUpserted. Headers: CloudEvents 1.0, Kafka binary content mode.",
+  "type": "object",
+  "properties": {
+    "Subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Predicate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Object": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Version": {
+      "type": "integer"
+    },
+    "CausedBy": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "Subject",
+    "Predicate",
+    "Object",
+    "Version",
+    "CausedBy"
+  ]
+}

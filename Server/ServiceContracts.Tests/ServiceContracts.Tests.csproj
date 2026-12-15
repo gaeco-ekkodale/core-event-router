@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- xunit v3 test projects are stand-alone executables. -->
+    <OutputType>Exe</OutputType>
+    <!-- Run through VSTest (xunit.runner.visualstudio); the .NET 10 SDK refuses VSTest for Microsoft.Testing.Platform apps. -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- The schemas take their descriptions from the packages' XML documentation. -->
+    <CopyDocumentationFilesFromPackages>true</CopyDocumentationFilesFromPackages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Gaeco.Access.Contracts" />
+    <PackageReference Include="Gaeco.Guideline.Contracts" />
+    <PackageReference Include="Gaeco.Ontology.Contracts" />
+    <PackageReference Include="Gaeco.UseCase.Contracts" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

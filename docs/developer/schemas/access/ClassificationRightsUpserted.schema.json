@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClassificationRightsUpserted",
+  "description": "Body of a message with ce_type ClassificationRightsUpserted on ekkodale.gaeco.core-access.public.classificationrights. Headers: CloudEvents 1.0, Kafka binary content mode. The rights of one user group on the properties of one classification within one use case, in full: a property not listed has no right.",
+  "type": "object",
+  "properties": {
+    "UseCaseId": {
+      "description": "The UseCaseService id of the use case; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "UserGroupId": {
+      "description": "The Keycloak id of the user group; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "ClassificationIdentifier": {
+      "description": "The identifier of the classification, as on the guideline topic (Gaeco.Guideline.Contracts); the same as in the key. Not scoped to a guideline: the rights apply to every classification with this identifier.",
+      "type": "string"
+    },
+    "Properties": {
+      "description": "The rights on the properties, ordered by PropertyIdentifier. The AccessService writes at least one; an upsert without a right a reader knows is a delete of its key.",
+      "type": "array",
+      "items": {
+        "description": "The right a user group has on one property of a classification.",
+        "type": "object",
+        "properties": {
+          "PropertyIdentifier": {
+            "description": "The identifier of the property: the Identifier of the Property of a classification property on the guideline topic.",
+            "type": "string"
+          },
+          "Right": {
+            "description": "Known values: Read, Write. Write includes Read. Treat an unknown value as no right.",
+            "type": "string",
+            "examples": [
+              "Read",
+              "Write"
+            ]
+          }
+        },
+        "required": [
+          "PropertyIdentifier",
+          "Right"
+        ]
+      }
+    }
+  },
+  "required": [
+    "UseCaseId",
+    "UserGroupId",
+    "ClassificationIdentifier",
+    "Properties"
+  ]
+}

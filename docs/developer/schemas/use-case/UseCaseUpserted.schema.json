@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UseCaseUpserted",
+  "description": "Body of a message with ce_type UseCaseUpserted on ekkodale.gaeco.core-use-case.public.usecases. Headers: CloudEvents 1.0, Kafka binary content mode. A use case with its full state. A reader replaces what it holds for the use case.",
+  "type": "object",
+  "properties": {
+    "UseCaseId": {
+      "description": "The UseCaseService id of the use case; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Name": {
+      "description": "The name of the use case, never empty.",
+      "type": "string"
+    },
+    "Description": {
+      "description": "The description of the use case, or null if it has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "UseCaseId",
+    "Name"
+  ]
+}

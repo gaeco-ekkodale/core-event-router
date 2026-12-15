@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchApplied",
+  "description": "Body of a state topic message with ce_type BatchApplied. Headers: CloudEvents 1.0, Kafka binary content mode.",
+  "type": "object",
+  "properties": {
+    "BatchId": {
+      "type": "string"
+    },
+    "App": {
+      "type": "string"
+    },
+    "Source": {
+      "type": "string"
+    },
+    "Nodes": {
+      "type": "integer"
+    },
+    "Relations": {
+      "type": "integer"
+    },
+    "Conflicts": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "BatchId",
+    "App",
+    "Source"
+  ]
+}

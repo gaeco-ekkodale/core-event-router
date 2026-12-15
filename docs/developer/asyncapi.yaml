@@ -1,0 +1,1076 @@
+# Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+#
+# This file is part of the gaeco platform system.
+#
+# Use of this file is governed by the terms of the license
+# in LICENSE.md at the root of this repository.
+# Unauthorized copying, modification, distribution, or use of this file,
+# via any medium, is strictly prohibited except as expressly permitted
+# under that license.
+
+asyncapi: 3.0.0
+
+info:
+  title: gaeco event contract
+  version: 1.0.0
+  description: |
+    The Kafka topics of gaeco, for module developers in any language. The rules are in
+    `06-contract.md` next to this file; the body schemas are in `schemas/`.
+
+    This document is written from the view of a module: a `send` operation is what a module
+    writes, a `receive` operation what it reads. `x-writer` and `x-readers` on each channel say who
+    writes and who reads the topic.
+
+    Common to every topic:
+
+    - One partition.
+    - Headers: CloudEvents 1.0, Kafka binary content mode, on every message, tombstones included.
+      `ce_type` tells the reader how to read the body. Skip quietly a message of a newer contract
+      version (a value under an unknown `ce_type`, a tombstone whose key has none of the key shapes
+      of its topic), and ignore unknown headers and unknown body properties.
+    - Body: one JSON object, UTF-8, PascalCase property names, null properties omitted, under 1 MiB.
+      Accept any valid JSON escape.
+    - A tombstone is a message with an empty value (`null`): it has no body and no `content-type`
+      header. Recognize it by the empty value alone and take the ids from the key.
+    - Keys with several parts have each part percent-encoded (every UTF-8 byte except
+      `A-Z a-z 0-9 - _ . ~` becomes `%XX`, upper-case hex). Split at `/`, then decode each part.
+    - Read with `isolation.level=read_committed`.
+
+    Compacted topics (every topic except the inboxes): Kafka keeps the latest message of every key.
+    Every message holds the full state of its key; a delete is a tombstone. Tombstones stay 7 days
+    (`delete.retention.ms`): if your stored position is behind the end and older than that
+    (`offsetsForTimes`), read from the start. A replaced or deleted value is
+    physically gone within about two hours (`segment.ms`, `max.compaction.lag.ms` of one hour), so
+    a rebuild reads little history. The writer
+    creates its topics with these settings and corrects them when it starts. After compaction there
+    is no order between keys you can rely on.
+
+defaultContentType: application/json
+
+servers:
+  gaeco:
+    host: '{bootstrap}'
+    protocol: kafka
+    description: |
+      The gaeco Kafka cluster. The platform operator gives the bootstrap address, the Keycloak URL
+      and realm, and whether the listener uses TLS (`security.protocol` `SASL_SSL`) or not
+      (`SASL_PLAINTEXT`, as on the local stack). Locally, the env var `KAFKA_ADDRESS` holds the
+      bootstrap address.
+    variables:
+      bootstrap:
+        description: The bootstrap address, `host:port`.
+        examples:
+          - gaeco-broker:29092
+    security:
+      - $ref: '#/components/securitySchemes/oidcClientCredentials'
+
+channels:
+  graphInbox:
+    address: ekkodale.gaeco.graph.inbox.{module}
+    title: Graph inbox of a module
+    description: |
+      What a module's sources and users say about the graph. The router checks every change against
+      the rights of the use case it comes through and applies it to the one graph. Nothing is
+      written back to the module. A batch is one Kafka transaction that ends with `BatchCompleted`;
+      a single change has no `BatchId`. See 06-contract.md, section 5.
+
+      Delete policy, never compacted, kept 7 days. A delete is an explicit `NodeDeleted` or
+      `RelationDeleted` event, never a tombstone. The PluginHost creates the inbox when it registers
+      an app with the label `app.client.inbox`; the event router owns its config. A module can write only into its own inbox.
+    x-writer: The module `{module}` (any number of producers).
+    x-readers: The event router.
+    parameters:
+      module:
+        description: The module, its Keycloak client id (`core-` or `app-` included). Only `a-z`, `0-9` and `-`.
+        examples:
+          - app-raumbuch
+    messages:
+      NodeUpserted:
+        $ref: '#/components/messages/InboxNodeUpserted'
+      NodeDeleted:
+        $ref: '#/components/messages/InboxNodeDeleted'
+      RelationUpserted:
+        $ref: '#/components/messages/InboxRelationUpserted'
+      RelationDeleted:
+        $ref: '#/components/messages/InboxRelationDeleted'
+      BatchCompleted:
+        $ref: '#/components/messages/InboxBatchCompleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  graphState:
+    address: ekkodale.gaeco.graph.public.{useCaseId}.current
+    title: Graph state of a use case
+    description: |
+      The current graph as one use case sees it: every node whose classification the use case may
+      read, with only the properties it may read, and every relation whose ends it may both read.
+      See 06-contract.md, section 6.
+
+      The fan-out of one batch, or of one rights change, is one transaction. Relation ends may
+      arrive later than the relation. `BatchApplied` tells the writer of a batch that the batch is
+      visible here; other readers can skip it.
+
+      Tombstones: a relation gets one when no source asserts it any more or it is removed
+      (`Status: Archived`); every key gets one when the use case loses the right to read it, or when
+      the use case is deleted; a node gets one when no source knows it any more, and so does every
+      relation from and to it. A node id that comes again after its tombstone is a new node, at
+      version 1. Archiving a node (`Status: Archived`) does not tombstone it.
+
+      Reading: subscribe to the pattern `GraphTopics.CurrentPattern`
+      (`^ekkodale\.gaeco\.graph\.public\.([^.]+)\.current$`). The topics you see are the use cases
+      assigned to your app; one assigned later appears with the next topic refresh. A topic you no
+      longer see (use case withdrawn, topic deleted or lost) means: hide the use case and keep what
+      you hold of it; read on when it is assigned again. Delete what you hold of it only once the use
+      case no longer exists on the use case topic (for some minutes, while you are caught up there).
+      See 06-contract.md, section 6, "Reader rules per topic".
+    x-writer: The event router (single writer, one fixed `transactional.id`).
+    x-readers: Every module.
+    parameters:
+      useCaseId:
+        description: The UseCaseService id of the use case, a GUID written lower-case with hyphens.
+        examples:
+          - 6f1c2a4e-0d3b-4c55-9a51-1b2c3d4e5f60
+    messages:
+      NodeUpserted:
+        $ref: '#/components/messages/StateNodeUpserted'
+      RelationUpserted:
+        $ref: '#/components/messages/StateRelationUpserted'
+      BatchApplied:
+        $ref: '#/components/messages/StateBatchApplied'
+      NodeDeleted:
+        $ref: '#/components/messages/StateNodeDeleted'
+      RelationDeleted:
+        $ref: '#/components/messages/StateRelationDeleted'
+      BatchDeleted:
+        $ref: '#/components/messages/StateBatchDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  classificationRights:
+    address: ekkodale.gaeco.core-access.public.classificationrights
+    title: Classification rights
+    description: |
+      The rights of each user group on the properties of each classification within each use case.
+      One action of the AccessService is one transaction. A user's right on a property is the
+      strongest right of any of their groups.
+
+      Reading: leave out an entry without a property identifier or with a right other than `Read`
+      or `Write` (a newer contract version); within one message the strongest right per property
+      counts; an upsert with no right left is a delete of its key.
+    x-writer: AccessService (single writer).
+    x-readers: Every module.
+    messages:
+      ClassificationRightsUpserted:
+        $ref: '#/components/messages/ClassificationRightsUpserted'
+      ClassificationRightsDeleted:
+        $ref: '#/components/messages/ClassificationRightsDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  userGroups:
+    address: ekkodale.gaeco.core-access.public.usergroups
+    title: User groups
+    description: |
+      The Keycloak user groups, so a reader can map the `groups` claim of a token (group paths, e.g.
+      `/Planners`) to the ids the rights use.
+    x-writer: AccessService (single writer).
+    x-readers: Every module.
+    messages:
+      UserGroupUpserted:
+        $ref: '#/components/messages/UserGroupUpserted'
+      UserGroupDeleted:
+        $ref: '#/components/messages/UserGroupDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  guidelines:
+    address: ekkodale.gaeco.core-guideline.public.guidelines
+    title: Guidelines
+    description: |
+      Every guideline as one header message plus one self-contained message per classification,
+      with all its properties. One upload, replacement or deletion of a guideline is one
+      transaction. Deleting a guideline writes a tombstone for its header and one for each of its
+      classifications. After compaction a classification can come before its guideline's header.
+
+      Reading: a `ClassificationUpserted` with `ReferencedOnly` (the guideline does not list the
+      classification in its domain) is not projected; it removes the classification like a tombstone.
+    x-writer: GuidelineService (single writer).
+    x-readers: Every module.
+    messages:
+      GuidelineUpserted:
+        $ref: '#/components/messages/GuidelineUpserted'
+      GuidelineDeleted:
+        $ref: '#/components/messages/GuidelineDeleted'
+      ClassificationUpserted:
+        $ref: '#/components/messages/ClassificationUpserted'
+      ClassificationDeleted:
+        $ref: '#/components/messages/ClassificationDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  ontologies:
+    address: ekkodale.gaeco.core-ontology.public.ontologies
+    title: Ontologies
+    description: |
+      The full state of every ontology: classes, class hierarchy, predicates and the relations they
+      allow. The ontologies apply together: a hierarchy and the relations using it can come from
+      different ontologies. One publication is one transaction.
+
+      Reading: an empty `Name` is the ontology id; a class or predicate listed twice keeps its first
+      entry, and so does a predicate's relation.
+    x-writer: OntologyService (single writer).
+    x-readers: Every module.
+    messages:
+      OntologyUpserted:
+        $ref: '#/components/messages/OntologyUpserted'
+      OntologyDeleted:
+        $ref: '#/components/messages/OntologyDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  useCases:
+    address: ekkodale.gaeco.core-use-case.public.usecases
+    title: Use cases
+    description: One message per use case. One action of the UseCaseService is one transaction.
+    x-writer: UseCaseService (single writer).
+    x-readers: Every module.
+    messages:
+      UseCaseUpserted:
+        $ref: '#/components/messages/UseCaseUpserted'
+      UseCaseDeleted:
+        $ref: '#/components/messages/UseCaseDeleted'
+    bindings:
+      kafka:
+        partitions: 1
+        topicConfiguration:
+          cleanup.policy:
+            - compact
+          delete.retention.ms: 604800000
+          segment.ms: 3600000
+          max.compaction.lag.ms: 3600000
+        bindingVersion: 0.5.0
+
+  moduleTopics:
+    address: ekkodale.gaeco.{name}.{topic}
+    title: A module's own topics
+    description: |
+      Topics a module creates and owns. Their keys, settings and messages are the module's own; every
+      app can read them.
+    x-writer: The module `{name}`.
+    x-readers: Every module.
+    parameters:
+      name:
+        description: The module, its Keycloak client id (`core-` or `app-` included).
+        examples:
+          - app-raumbuch
+      topic:
+        description: Any name the module chooses.
+
+operations:
+  sendGraphChanges:
+    action: send
+    channel:
+      $ref: '#/channels/graphInbox'
+    title: Write graph changes into your inbox
+    description: |
+      Write only into your own inbox. A batch: every event with the same `BatchId`, `UseCaseId` and
+      `Source`, then `BatchCompleted`, all in one Kafka transaction. A single change: one event
+      without `BatchId`, as a one-message transaction or with an idempotent producer. Use one fixed
+      `transactional.id` per writer, `<client id>.<purpose>`. See 06-contract.md, section 5.
+    messages:
+      - $ref: '#/channels/graphInbox/messages/NodeUpserted'
+      - $ref: '#/channels/graphInbox/messages/NodeDeleted'
+      - $ref: '#/channels/graphInbox/messages/RelationUpserted'
+      - $ref: '#/channels/graphInbox/messages/RelationDeleted'
+      - $ref: '#/channels/graphInbox/messages/BatchCompleted'
+
+  receiveUseCaseState:
+    action: receive
+    channel:
+      $ref: '#/channels/graphState'
+    title: Read the graph state of a use case
+    description: |
+      Upsert by key; delete by key on a tombstone. See 06-contract.md, section 6, for the reading
+      profiles and the catch-up rule.
+    messages:
+      - $ref: '#/channels/graphState/messages/NodeUpserted'
+      - $ref: '#/channels/graphState/messages/RelationUpserted'
+      - $ref: '#/channels/graphState/messages/BatchApplied'
+      - $ref: '#/channels/graphState/messages/NodeDeleted'
+      - $ref: '#/channels/graphState/messages/RelationDeleted'
+      - $ref: '#/channels/graphState/messages/BatchDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  receiveClassificationRights:
+    action: receive
+    channel:
+      $ref: '#/channels/classificationRights'
+    title: Read the classification rights
+    messages:
+      - $ref: '#/channels/classificationRights/messages/ClassificationRightsUpserted'
+      - $ref: '#/channels/classificationRights/messages/ClassificationRightsDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  receiveUserGroups:
+    action: receive
+    channel:
+      $ref: '#/channels/userGroups'
+    title: Read the user groups
+    messages:
+      - $ref: '#/channels/userGroups/messages/UserGroupUpserted'
+      - $ref: '#/channels/userGroups/messages/UserGroupDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  receiveGuidelines:
+    action: receive
+    channel:
+      $ref: '#/channels/guidelines'
+    title: Read the guidelines
+    messages:
+      - $ref: '#/channels/guidelines/messages/GuidelineUpserted'
+      - $ref: '#/channels/guidelines/messages/GuidelineDeleted'
+      - $ref: '#/channels/guidelines/messages/ClassificationUpserted'
+      - $ref: '#/channels/guidelines/messages/ClassificationDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  receiveOntologies:
+    action: receive
+    channel:
+      $ref: '#/channels/ontologies'
+    title: Read the ontologies
+    messages:
+      - $ref: '#/channels/ontologies/messages/OntologyUpserted'
+      - $ref: '#/channels/ontologies/messages/OntologyDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  receiveUseCases:
+    action: receive
+    channel:
+      $ref: '#/channels/useCases'
+    title: Read the use cases
+    messages:
+      - $ref: '#/channels/useCases/messages/UseCaseUpserted'
+      - $ref: '#/channels/useCases/messages/UseCaseDeleted'
+    bindings:
+      $ref: '#/components/operationBindings/consumer'
+
+  sendOwnTopics:
+    action: send
+    channel:
+      $ref: '#/channels/moduleTopics'
+    title: Write your own topics
+
+components:
+  securitySchemes:
+    oidcClientCredentials:
+      type: oauth2
+      description: |
+        SASL/OAUTHBEARER (`sasl.mechanism=OAUTHBEARER`) with an access token from the OIDC client
+        credentials grant: client id `app-<slug>` (an app) or `core-<slug>` (a platform service) and its secret, scope `kafka`. The token endpoint
+        is `<keycloak>/realms/<realm>/protocol/openid-connect/token`; the URL below only shows its
+        form. The broker checks that the token's audience is `kafka` and takes the principal from
+        the `client_id` claim, so you are `User:<client id>`. Installing the package creates the client
+        and your ACLs. See 06-contract.md, section 2.
+      flows:
+        clientCredentials:
+          tokenUrl: https://keycloak.example.com/realms/REALM/protocol/openid-connect/token
+          availableScopes:
+            kafka: Access to the gaeco Kafka cluster.
+      scopes:
+        - kafka
+
+  operationBindings:
+    consumer:
+      kafka:
+        groupId:
+          type: string
+          description: |
+            A consumer group `<client id>.<purpose>`, e.g. `app-raumbuch.state`. Set
+            `isolation.level=read_committed`. Basic profile: `auto.offset.reset=earliest`, commit
+            after applying. Robust profile: keep offset and topic id in your database,
+            `auto.offset.reset=error` (`none` in the Java client); commit the saved offset to the
+            group only for monitoring, never to resume.
+          pattern: ^(core|app)-[a-z][a-z0-9]*(-[a-z0-9]+)*\.
+        bindingVersion: 0.5.0
+
+  schemas:
+    CloudEventHeaders:
+      type: object
+      description: |
+        CloudEvents 1.0 headers, Kafka binary content mode. The values are UTF-8 strings. Readers
+        ignore unknown headers.
+      required:
+        - ce_specversion
+        - ce_type
+        - ce_id
+        - ce_source
+        - ce_time
+      properties:
+        ce_specversion:
+          type: string
+          const: '1.0'
+        ce_type:
+          type: string
+          description: The event type. It tells the reader how to read the body.
+        ce_id:
+          type: string
+          description: |
+            A unique id of the event, e.g. a GUID. On an inbox the router applies an id once, so
+            resending is harmless.
+          examples:
+            - 0b0f3f4e-6c55-4a0e-9a51-7d2c1e3f4a5b
+        ce_source:
+          type: string
+          description: The writer, as its Keycloak client id. Informational only.
+          examples:
+            - app-raumbuch
+        ce_time:
+          type: string
+          format: date-time
+          description: When the event occurred, RFC 3339 in UTC. Informational only.
+          examples:
+            - '2026-11-10T09:30:00Z'
+        content-type:
+          type: string
+          const: application/json
+          description: Optional on a message with a body. Absent on a tombstone.
+
+    InboxKey:
+      type: string
+      description: |
+        The (sub-)source: `Source` when it is set, otherwise the module's client id. Not the `BatchId`.
+      examples:
+        - excel-2026
+    NodeKey:
+      type: string
+      description: '`node/<nodeId>`, the id percent-encoded.'
+      pattern: ^node/[^/]+$
+    RelationKey:
+      type: string
+      description: '`rel/<subject>/<predicate>/<object>`, each part percent-encoded.'
+      pattern: ^rel/[^/]+/[^/]+/[^/]+$
+    BatchKey:
+      type: string
+      description: '`batch/<batchId>`, the id percent-encoded.'
+      pattern: ^batch/[^/]+$
+    ClassificationRightsKey:
+      type: string
+      description: '`<useCaseId>/<userGroupId>/<classification>`, each part percent-encoded.'
+      pattern: ^[^/]+/[^/]+/[^/]+$
+    UserGroupKey:
+      type: string
+      description: The user group id, a lower-case GUID with hyphens.
+    GuidelineKey:
+      type: string
+      description: '`guideline/<guidelineId>`, the id percent-encoded.'
+      pattern: ^guideline/[^/]+$
+    ClassificationKey:
+      type: string
+      description: '`classification/<guidelineId>/<identifier>`, each part percent-encoded.'
+      pattern: ^classification/[^/]+/[^/]+$
+    OntologyKey:
+      type: string
+      description: The ontology id, a lower-case GUID with hyphens.
+    UseCaseKey:
+      type: string
+      description: The use case id, a lower-case GUID with hyphens.
+
+  messages:
+    # Graph inbox: written by a module, read by the event router.
+    InboxNodeUpserted:
+      name: NodeUpserted
+      title: NodeUpserted (inbox)
+      summary: Sets the listed values; without BasedOn it also says the node exists.
+      description: |
+        `ce_type` `NodeUpserted`. Sets the listed `Values` (`null` = explicitly empty). Without
+        `BasedOn` it also says "this node exists". With `BasedOn` it changes an existing node.
+        `Status` archives or restores; not in a snapshot batch.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: NodeUpserted
+      payload:
+        $ref: ./schemas/inbox/NodeUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/InboxKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: single change
+          headers:
+            ce_specversion: '1.0'
+            ce_type: NodeUpserted
+            ce_id: 0b0f3f4e-6c55-4a0e-9a51-7d2c1e3f4a5b
+            ce_source: app-raumbuch
+            ce_time: '2026-11-10T09:30:00Z'
+            content-type: application/json
+          payload:
+            UseCaseId: 6f1c2a4e-0d3b-4c55-9a51-1b2c3d4e5f60
+            BasedOn: 5
+            NodeId: wall-0815
+            Classification: IfcWall
+            Values:
+              Pset_WallCommon.FireRating: F90
+              Pset_WallCommon.IsExternal: null
+
+    InboxNodeDeleted:
+      name: NodeDeleted
+      title: NodeDeleted (inbox)
+      summary: Withdraws that you know the node, and your values of it; once no source knows it, it is deleted.
+      description: '`ce_type` `NodeDeleted`. An explicit event with a body, not a tombstone.'
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: NodeDeleted
+      payload:
+        $ref: ./schemas/inbox/NodeDeleted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/InboxKey'
+          bindingVersion: 0.5.0
+
+    InboxRelationUpserted:
+      name: RelationUpserted
+      title: RelationUpserted (inbox)
+      summary: Asserts the relation, or removes it for everyone or brings it back.
+      description: |
+        `ce_type` `RelationUpserted`. `Predicate` is the full URI of the ontology object property.
+        `Status: Archived` removes the relation for everyone instead of asserting it; `Status: Active`
+        brings it back, only from its remover. Not in a snapshot batch.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: RelationUpserted
+      payload:
+        $ref: ./schemas/inbox/RelationUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/InboxKey'
+          bindingVersion: 0.5.0
+
+    InboxRelationDeleted:
+      name: RelationDeleted
+      title: RelationDeleted (inbox)
+      summary: Withdraws your assertion of the relation.
+      description: |
+        `ce_type` `RelationDeleted`. An explicit event with a body, not a tombstone. The relation is
+        gone once nobody asserts it.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: RelationDeleted
+      payload:
+        $ref: ./schemas/inbox/RelationDeleted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/InboxKey'
+          bindingVersion: 0.5.0
+
+    InboxBatchCompleted:
+      name: BatchCompleted
+      title: BatchCompleted (inbox)
+      summary: Ends a batch.
+      description: |
+        `ce_type` `BatchCompleted`. The last message of a batch, in the same transaction, with the
+        `BatchId` and the `Mode` (`Snapshot`, the default, or `Changes`). The router applies a batch
+        only once it has read its `BatchCompleted`.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: BatchCompleted
+      payload:
+        $ref: ./schemas/inbox/BatchCompleted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/InboxKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: end of a snapshot batch
+          payload:
+            UseCaseId: 6f1c2a4e-0d3b-4c55-9a51-1b2c3d4e5f60
+            Source: excel-2026
+            BatchId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            Mode: Snapshot
+
+    # Graph state: written by the event router, read by every module.
+    StateNodeUpserted:
+      name: NodeUpserted
+      title: NodeUpserted (state)
+      summary: The state of a node as this use case may see it.
+      description: |
+        `ce_type` `NodeUpserted`, body `NodeState`. `Values` holds the properties this use case may
+        read: a string, `null` for "explicitly empty", absent when no source sets it. `CausedBy` is
+        the batch id or the `ce_id` of a single change.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: NodeUpserted
+      payload:
+        $ref: ./schemas/state/NodeState.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NodeKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: active node
+          payload:
+            NodeId: wall-0815
+            Classification: IfcWall
+            Version: 6
+            Status: Active
+            Values:
+              Pset_WallCommon.FireRating: F90
+              Pset_WallCommon.IsExternal: null
+            Sources:
+              Pset_WallCommon.FireRating: raumbuch
+              Pset_WallCommon.IsExternal: app-excel-importer/excel-2026
+            CausedBy: 0b0f3f4e-6c55-4a0e-9a51-7d2c1e3f4a5b
+
+    StateRelationUpserted:
+      name: RelationUpserted
+      title: RelationUpserted (state)
+      summary: A relation this use case may see.
+      description: |
+        `ce_type` `RelationUpserted`, body `RelationState`. Keep a relation until both ends exist,
+        and show it only while both ends are `Active`.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: RelationUpserted
+      payload:
+        $ref: ./schemas/state/RelationState.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/RelationKey'
+          bindingVersion: 0.5.0
+
+    StateBatchApplied:
+      name: BatchApplied
+      title: BatchApplied (state)
+      summary: A batch is visible in this use case.
+      description: |
+        `ce_type` `BatchApplied`. Written in the same transaction as the batch's fan-out. It tells
+        the writer of a batch that the batch is visible here; other readers can skip it.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: BatchApplied
+      payload:
+        $ref: ./schemas/state/BatchApplied.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/BatchKey'
+          bindingVersion: 0.5.0
+
+    StateNodeDeleted:
+      name: NodeDeleted
+      title: NodeDeleted (state tombstone)
+      summary: The use case no longer sees the node.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the node id from the key. Written when the use case loses the right to read the node, or is
+        deleted.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: NodeDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NodeKey'
+          bindingVersion: 0.5.0
+
+    StateRelationDeleted:
+      name: RelationDeleted
+      title: RelationDeleted (state tombstone)
+      summary: The relation is gone, or the use case no longer sees it.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the ids from the key. Written when no source asserts the relation any more, when the use
+        case loses the right to read it, or when the use case is deleted.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: RelationDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/RelationKey'
+          bindingVersion: 0.5.0
+
+    StateBatchDeleted:
+      name: BatchDeleted
+      title: BatchDeleted (state tombstone)
+      summary: The use case was deleted.
+      description: |
+        Tombstone on a `batch/<batchId>` key: the value is empty (`null`), there is no body and no
+        `content-type` header. Written when the use case is deleted.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: BatchDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/BatchKey'
+          bindingVersion: 0.5.0
+
+    # Access: written by the AccessService, read by every module.
+    ClassificationRightsUpserted:
+      name: ClassificationRightsUpserted
+      title: ClassificationRightsUpserted
+      summary: The rights of one user group on one classification in one use case, in full.
+      description: |
+        `ce_type` `ClassificationRightsUpserted`. `Properties` is always written; the AccessService
+        writes at least one entry. A property without an entry has no right. `Write` includes
+        `Read`. Treat an unknown `Right` as no right; an upsert left with no right is a delete of its
+        key.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: ClassificationRightsUpserted
+      payload:
+        $ref: ./schemas/access/ClassificationRightsUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/ClassificationRightsKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: rights of a group
+          payload:
+            UseCaseId: 6f1c2a4e-0d3b-4c55-9a51-1b2c3d4e5f60
+            UserGroupId: 0b7e8a21-3c4d-4e5f-8a9b-0c1d2e3f4a5b
+            ClassificationIdentifier: IfcWall
+            Properties:
+              - PropertyIdentifier: Pset_WallCommon.FireRating
+                Right: Write
+              - PropertyIdentifier: Pset_WallCommon.IsExternal
+                Right: Read
+
+    ClassificationRightsDeleted:
+      name: ClassificationRightsDeleted
+      title: ClassificationRightsDeleted (tombstone)
+      summary: The user group has no right on the classification in the use case any more.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the ids from the key.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: ClassificationRightsDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/ClassificationRightsKey'
+          bindingVersion: 0.5.0
+
+    UserGroupUpserted:
+      name: UserGroupUpserted
+      title: UserGroupUpserted
+      summary: A Keycloak user group with its id, name and path.
+      description: '`ce_type` `UserGroupUpserted`.'
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: UserGroupUpserted
+      payload:
+        $ref: ./schemas/access/UserGroupUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/UserGroupKey'
+          bindingVersion: 0.5.0
+
+    UserGroupDeleted:
+      name: UserGroupDeleted
+      title: UserGroupDeleted (tombstone)
+      summary: The user group is gone.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the id from the key. Its rights get their tombstones on the rights topic, in another
+        transaction.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: UserGroupDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/UserGroupKey'
+          bindingVersion: 0.5.0
+
+    # Guidelines: written by the GuidelineService, read by every module.
+    GuidelineUpserted:
+      name: GuidelineUpserted
+      title: GuidelineUpserted
+      summary: The header of a guideline.
+      description: |
+        `ce_type` `GuidelineUpserted`. Version, name, guideline and domain metadata. `Version` is 1
+        for a new guideline and grows with every publication in which anything changed.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: GuidelineUpserted
+      payload:
+        $ref: ./schemas/guideline/GuidelineUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/GuidelineKey'
+          bindingVersion: 0.5.0
+
+    GuidelineDeleted:
+      name: GuidelineDeleted
+      title: GuidelineDeleted (tombstone)
+      summary: The guideline was deleted.
+      description: |
+        Tombstone on a `guideline/<guidelineId>` key: the value is empty (`null`), there is no body
+        and no `content-type` header. Each of its classifications gets a `ClassificationDeleted`.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: GuidelineDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/GuidelineKey'
+          bindingVersion: 0.5.0
+
+    ClassificationUpserted:
+      name: ClassificationUpserted
+      title: ClassificationUpserted
+      summary: A classification with all its properties and its GuidelineId.
+      description: |
+        `ce_type` `ClassificationUpserted`. Replace your copy of the classification with it. A
+        changed property definition is sent as a `ClassificationUpserted` of every classification
+        that uses it. Read a classification with `ReferencedOnly: true` like a deleted one.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: ClassificationUpserted
+      payload:
+        $ref: ./schemas/guideline/ClassificationUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/ClassificationKey'
+          bindingVersion: 0.5.0
+
+    ClassificationDeleted:
+      name: ClassificationDeleted
+      title: ClassificationDeleted (tombstone)
+      summary: The classification left its guideline, or the guideline was deleted.
+      description: |
+        Tombstone on a `classification/<guidelineId>/<identifier>` key: the value is empty
+        (`null`), there is no body and no `content-type` header. Take the ids from the key.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: ClassificationDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/ClassificationKey'
+          bindingVersion: 0.5.0
+
+    # Ontologies: written by the OntologyService, read by every module.
+    OntologyUpserted:
+      name: OntologyUpserted
+      title: OntologyUpserted
+      summary: The full state of an ontology.
+      description: |
+        `ce_type` `OntologyUpserted`. Replace everything you hold for the ontology. Class IRIs are
+        the identifiers of guideline classifications. Every subject of a relation may be related to
+        every object; the lists are never multiplied out.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: OntologyUpserted
+      payload:
+        $ref: ./schemas/ontology/OntologyUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/OntologyKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: one relation
+          payload:
+            OntologyId: 8f0c2c55-1b2a-4c3d-9e8f-0a1b2c3d4e5f
+            Name: IBPDI
+            Classes:
+              - Uri: https://ibpdi.org/ontology/2.0/Building
+                Label: Building
+            Predicates:
+              - Uri: https://ibpdi.org/ontology/2.0/addressHasBuilding
+                Label: has building
+            Relations:
+              - Subjects:
+                  - https://ibpdi.org/ontology/2.0/Address
+                PropertyUri: https://ibpdi.org/ontology/2.0/addressHasBuilding
+                Objects:
+                  - https://ibpdi.org/ontology/2.0/Building
+
+    OntologyDeleted:
+      name: OntologyDeleted
+      title: OntologyDeleted (tombstone)
+      summary: The ontology was deleted.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the id from the key.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: OntologyDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/OntologyKey'
+          bindingVersion: 0.5.0
+
+    # Use cases: written by the UseCaseService, read by every module.
+    UseCaseUpserted:
+      name: UseCaseUpserted
+      title: UseCaseUpserted
+      summary: A use case with its full state.
+      description: '`ce_type` `UseCaseUpserted`. Replace the use case.'
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: UseCaseUpserted
+      payload:
+        $ref: ./schemas/use-case/UseCaseUpserted.schema.json
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/UseCaseKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: use case
+          payload:
+            UseCaseId: 6f1c2a4e-0d3b-4c55-9a51-1b2c3d4e5f60
+            Name: Fire protection
+            Description: Fire ratings of walls and doors
+
+    UseCaseDeleted:
+      name: UseCaseDeleted
+      title: UseCaseDeleted (tombstone)
+      summary: The use case was deleted.
+      description: |
+        Tombstone: the value is empty (`null`), there is no body and no `content-type` header. Take
+        the id from the key.
+      headers:
+        allOf:
+          - $ref: '#/components/schemas/CloudEventHeaders'
+          - properties:
+              ce_type:
+                const: UseCaseDeleted
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/UseCaseKey'
+          bindingVersion: 0.5.0

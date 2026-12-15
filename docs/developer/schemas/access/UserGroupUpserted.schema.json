@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UserGroupUpserted",
+  "description": "Body of a message with ce_type UserGroupUpserted on ekkodale.gaeco.core-access.public.usergroups. Headers: CloudEvents 1.0, Kafka binary content mode. A Keycloak user group, so a reader can map the groups claim of a token (the group paths, e.g. /Planners) to the ids the rights use.",
+  "type": "object",
+  "properties": {
+    "UserGroupId": {
+      "description": "The Keycloak id of the user group; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Name": {
+      "description": "The name of the group.",
+      "type": "string"
+    },
+    "Path": {
+      "description": "The full path, e.g. /Planners, as the groups claim of a token carries it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "UserGroupId",
+    "Name",
+    "Path"
+  ]
+}

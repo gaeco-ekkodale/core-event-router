@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NodeState",
+  "description": "Body of a state topic message with ce_type NodeUpserted. Headers: CloudEvents 1.0, Kafka binary content mode.",
+  "type": "object",
+  "properties": {
+    "NodeId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Classification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Version": {
+      "type": "integer"
+    },
+    "Status": {
+      "type": "string",
+      "enum": [
+        "Active",
+        "Archived"
+      ]
+    },
+    "Archived": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "By": {
+          "type": "string"
+        },
+        "At": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "Cause": {
+          "type": "string",
+          "enum": [
+            "Withdrawn",
+            "Manual"
+          ]
+        }
+      },
+      "required": [
+        "By",
+        "At",
+        "Cause"
+      ]
+    },
+    "Values": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "Sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "CausedBy": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "NodeId",
+    "Classification",
+    "Version",
+    "Status",
+    "CausedBy"
+  ]
+}

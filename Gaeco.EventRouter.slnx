@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/Packages/" />
+  <Folder Name="/Packages/Contracts/">
+    <Project Path="Packages/Contracts/Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Contracts.Tests/">
+    <Project Path="Packages/Contracts.Tests/Contracts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Projection/">
+    <Project Path="Packages/Projection/Projection.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Projection.Tests/">
+    <Project Path="Packages/Projection.Tests/Projection.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Server/" />
+  <Folder Name="/Server/Api/">
+    <Project Path="Server/Api/Api.csproj" />
+  </Folder>
+  <Folder Name="/Server/Api.Tests/">
+    <Project Path="Server/Api.Tests/Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Server/ServiceContracts.Tests/">
+    <Project Path="Server/ServiceContracts.Tests/ServiceContracts.Tests.csproj" />
+  </Folder>
+</Solution>

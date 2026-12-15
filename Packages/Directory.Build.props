@@ -1,0 +1,7 @@
+<Project>
+  <!-- The packages of this repo carry the module name Graph: Gaeco.Graph.Contracts, Gaeco.Graph.Projection. -->
+  <PropertyGroup>
+    <Module>Graph</Module>
+  </PropertyGroup>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+</Project>

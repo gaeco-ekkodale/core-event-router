@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchCompleted",
+  "description": "Body of an inbox message with ce_type BatchCompleted. Headers: CloudEvents 1.0, Kafka binary content mode.",
+  "type": "object",
+  "properties": {
+    "UseCaseId": {
+      "type": "string",
+      "format": "uuid",
+      "minLength": 1
+    },
+    "Source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Actor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "BatchId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "BasedOn": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "Mode": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "Snapshot",
+        "Changes",
+        null
+      ]
+    }
+  },
+  "required": [
+    "UseCaseId",
+    "BatchId"
+  ]
+}

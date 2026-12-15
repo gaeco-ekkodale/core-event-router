@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RelationUpserted",
+  "description": "Body of an inbox message with ce_type RelationUpserted. Headers: CloudEvents 1.0, Kafka binary content mode.",
+  "type": "object",
+  "properties": {
+    "UseCaseId": {
+      "type": "string",
+      "format": "uuid",
+      "minLength": 1
+    },
+    "Source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Actor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "BatchId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "BasedOn": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "Subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Predicate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Object": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "Archived",
+        "Active",
+        null
+      ]
+    }
+  },
+  "required": [
+    "UseCaseId",
+    "Subject",
+    "Predicate",
+    "Object"
+  ]
+}

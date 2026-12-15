@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GuidelineUpserted",
+  "description": "Body of a message with ce_type GuidelineUpserted on ekkodale.gaeco.core-guideline.public.guidelines. Headers: CloudEvents 1.0, Kafka binary content mode. The header of a guideline: its version, name, guideline and domain metadata. Key guideline/<guidelineId>.",
+  "type": "object",
+  "properties": {
+    "GuidelineId": {
+      "description": "The GuidelineService id of the guideline; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Version": {
+      "description": "1 for the first publication, one more for every later publication in which anything of the guideline changed.",
+      "type": "integer"
+    },
+    "Name": {
+      "description": "The display name of the guideline in gaeco.",
+      "type": "string"
+    },
+    "SchemaVersion": {
+      "description": "The schema version of the uploaded guideline file.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Guideline": {
+      "description": "The guideline's own metadata.",
+      "type": "object",
+      "properties": {
+        "Id": {
+          "description": "The element's id in the guideline file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Identifier": {
+          "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Name": {
+          "description": "The name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Description": {
+          "description": "The description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Definition": {
+          "description": "The definition, usually a URI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Status": {
+          "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Active",
+            "Inactive"
+          ]
+        },
+        "Version": {
+          "description": "The element version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Domain": {
+      "description": "The domain. Mapping documents address a guideline by Domain.Identifier and Domain.Version.",
+      "type": "object",
+      "properties": {
+        "Id": {
+          "description": "The element's id in the guideline file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Identifier": {
+          "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Name": {
+          "description": "The name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Description": {
+          "description": "The description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Definition": {
+          "description": "The definition, usually a URI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Status": {
+          "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Active",
+            "Inactive"
+          ]
+        },
+        "Version": {
+          "description": "The element version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "ComplexData": {
+      "description": "The complex data root, if the guideline has one. Its trees are not part of the guideline file and therefore not part of the events.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "Id": {
+          "description": "The element's id in the guideline file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Identifier": {
+          "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Name": {
+          "description": "The name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Description": {
+          "description": "The description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Definition": {
+          "description": "The definition, usually a URI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Status": {
+          "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Active",
+            "Inactive"
+          ]
+        },
+        "Version": {
+          "description": "The element version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "GuidelineId",
+    "Version",
+    "Name",
+    "Guideline",
+    "Domain"
+  ]
+}

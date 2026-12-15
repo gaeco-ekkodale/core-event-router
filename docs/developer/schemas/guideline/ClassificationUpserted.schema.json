@@ -1,0 +1,599 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClassificationUpserted",
+  "description": "Body of a message with ce_type ClassificationUpserted on ekkodale.gaeco.core-guideline.public.guidelines. Headers: CloudEvents 1.0, Kafka binary content mode. A classification with all its classification properties, each with its property and property-set definition, so a reader replaces its copy of the classification with the event. Key classification/<guidelineId>/<identifier>.",
+  "type": "object",
+  "properties": {
+    "GuidelineId": {
+      "description": "The GuidelineService id of the guideline; the same as in the key.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Classification": {
+      "description": "The complete classification.",
+      "type": "object",
+      "properties": {
+        "Code": {
+          "description": "The code, e.g. the IFC class name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Parent": {
+          "description": "The identifier of the parent classification.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Children": {
+          "description": "The identifiers of the child classifications, in guideline order. Kept explicitly because the order cannot be derived from Parent.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "ReferencedOnly": {
+          "description": "True when the guideline does not list the classification in its domain; it is only reachable as the parent or a child of a listed one.",
+          "type": "boolean"
+        },
+        "Properties": {
+          "description": "The classification properties, in guideline order.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "description": "A property as assigned to a classification, with the full definitions of its property and property set.",
+            "type": "object",
+            "properties": {
+              "Id": {
+                "description": "The id in the guideline file. Unlike Identifier it is unique within the classification, which is why super-enum parents reference it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Identifier": {
+                "description": "The identifier; not necessarily unique within the classification.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Definition": {
+                "description": "The definition. Absent when it equals the Definition of Property; empty when the classification property explicitly has none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Status": {
+                "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "examples": [
+                  "Active",
+                  "Inactive"
+                ]
+              },
+              "Version": {
+                "description": "The version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "IsRequired": {
+                "description": "Whether a value is required.",
+                "type": "boolean"
+              },
+              "IsReadonly": {
+                "description": "Whether the value is read-only.",
+                "type": "boolean"
+              },
+              "SortNumber": {
+                "description": "The sort number.",
+                "type": "integer"
+              },
+              "DefaultValue": {
+                "description": "The default value.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Reference": {
+                "description": "The reference, usually a URI.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "PropertySet": {
+                "description": "The property set the property is filed under.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ReferencedOnly": {
+                    "description": "True when the guideline does not list the property set in its domain.",
+                    "type": "boolean"
+                  },
+                  "Id": {
+                    "description": "The element's id in the guideline file.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Identifier": {
+                    "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Name": {
+                    "description": "The name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Description": {
+                    "description": "The description.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Definition": {
+                    "description": "The definition, usually a URI.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Status": {
+                    "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "examples": [
+                      "Active",
+                      "Inactive"
+                    ]
+                  },
+                  "Version": {
+                    "description": "The element version.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "ReferencedOnly"
+                ]
+              },
+              "Property": {
+                "description": "The assigned property. Its Identifier is the key a value of this classification property is stored under; it can differ from the Identifier of the classification property when several classification properties share one property.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "Kind": {
+                    "description": "Known values: Simple, Enum, Tree, SuperEnum. Read an unknown value like an absent one.",
+                    "type": "string",
+                    "examples": [
+                      "Simple",
+                      "Enum",
+                      "Tree",
+                      "SuperEnum"
+                    ]
+                  },
+                  "StorageType": {
+                    "description": "Known values: Boolean, Character, Integer, Real, String, Time, Date. Treat an unknown value as text.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "examples": [
+                      "Boolean",
+                      "Character",
+                      "Integer",
+                      "Real",
+                      "String",
+                      "Time",
+                      "Date"
+                    ]
+                  },
+                  "UnitType": {
+                    "description": "The unit type.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "UnitAbbreviation": {
+                    "description": "The unit abbreviation.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Code": {
+                    "description": "The code, e.g. the IFC property name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Min": {
+                    "description": "The lower bound of a simple property.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "MinIsInclusive": {
+                    "description": "Whether Min is inclusive.",
+                    "type": "boolean"
+                  },
+                  "Max": {
+                    "description": "The upper bound of a simple property.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "MaxIsInclusive": {
+                    "description": "Whether Max is inclusive.",
+                    "type": "boolean"
+                  },
+                  "Enums": {
+                    "description": "The allowed values of an enum property, in guideline order.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "description": "An allowed value of an enum property.",
+                      "type": "object",
+                      "properties": {
+                        "Id": {
+                          "description": "The id, referenced by SelectedEnumId.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "Name": {
+                          "description": "The name.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "Values": {
+                          "description": "The values by key, e.g. by language.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "Item": {
+                    "description": "The complex data item of a tree or super-enum property.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "Path": {
+                        "description": "The path of the CSV file the item's tree comes from.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Id": {
+                        "description": "The element's id in the guideline file.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Identifier": {
+                        "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Name": {
+                        "description": "The name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Description": {
+                        "description": "The description.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Definition": {
+                        "description": "The definition, usually a URI.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "Status": {
+                        "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "examples": [
+                          "Active",
+                          "Inactive"
+                        ]
+                      },
+                      "Version": {
+                        "description": "The element version.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "Level": {
+                    "description": "The level of a super-enum property.",
+                    "type": "integer"
+                  },
+                  "ReferencedOnly": {
+                    "description": "True when the guideline does not list the property in its domain.",
+                    "type": "boolean"
+                  },
+                  "Id": {
+                    "description": "The element's id in the guideline file.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Identifier": {
+                    "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Name": {
+                    "description": "The name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Description": {
+                    "description": "The description.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Definition": {
+                    "description": "The definition, usually a URI.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Status": {
+                    "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "examples": [
+                      "Active",
+                      "Inactive"
+                    ]
+                  },
+                  "Version": {
+                    "description": "The element version.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "Kind",
+                  "MinIsInclusive",
+                  "MaxIsInclusive",
+                  "Level",
+                  "ReferencedOnly"
+                ]
+              },
+              "Assignment": {
+                "description": "How the property is assigned, with the restrictions of this classification.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "Id": {
+                    "description": "The id in the guideline file.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "Kind": {
+                    "description": "Known values: Simple, Enum, SuperEnum, Plain. Read an unknown value like an absent one.",
+                    "type": "string",
+                    "examples": [
+                      "Simple",
+                      "Enum",
+                      "SuperEnum",
+                      "Plain"
+                    ]
+                  },
+                  "Min": {
+                    "description": "The lower bound of a simple assignment.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "MinIsInclusive": {
+                    "description": "Whether Min is inclusive.",
+                    "type": "boolean"
+                  },
+                  "Max": {
+                    "description": "The upper bound of a simple assignment.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "MaxIsInclusive": {
+                    "description": "Whether Max is inclusive.",
+                    "type": "boolean"
+                  },
+                  "SelectedEnumId": {
+                    "description": "The Id of the item of Enums that an enum assignment preselects.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "FreeTextEnabled": {
+                    "description": "Whether an enum assignment also accepts free text.",
+                    "type": "boolean"
+                  },
+                  "Parent": {
+                    "description": "The parent of a super-enum assignment.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "ClassificationIdentifier": {
+                        "description": "The identifier of the classification that holds it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ClassificationPropertyId": {
+                        "description": "The Id of the classification property.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "Kind",
+                  "MinIsInclusive",
+                  "MaxIsInclusive",
+                  "FreeTextEnabled"
+                ]
+              }
+            },
+            "required": [
+              "IsRequired",
+              "IsReadonly",
+              "SortNumber"
+            ]
+          }
+        },
+        "Id": {
+          "description": "The element's id in the guideline file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Identifier": {
+          "description": "The identifier. Unique within its kind in a guideline for classifications, properties and property sets, so references between elements use it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Name": {
+          "description": "The name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Description": {
+          "description": "The description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Definition": {
+          "description": "The definition, usually a URI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "Status": {
+          "description": "Known values: Active, Inactive. Read an unknown value like an absent one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Active",
+            "Inactive"
+          ]
+        },
+        "Version": {
+          "description": "The element version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ReferencedOnly"
+      ]
+    }
+  },
+  "required": [
+    "GuidelineId",
+    "Classification"
+  ]
+}
