@@ -218,7 +218,7 @@ public sealed class DebugApiTests(RouterApiFactory factory) : IClassFixture<Rout
         var building = Id("b");
         var storey = Id("s");
 
-        var created = await Upsert(building, values: new Dictionary<string, string> { [Name] = "RONDO" });
+        var created = await Upsert(building, values: new Dictionary<string, string> { [Name] = "RIVERSIDE" });
         Assert.Equal("accepted", Text(created, "result"));
         Assert.True(created.GetProperty("batch").GetProperty("single").GetBoolean());
         Assert.Equal(Text(created, "eventId"), Text(created.GetProperty("batch"), "batchId"));
@@ -226,7 +226,7 @@ public sealed class DebugApiTests(RouterApiFactory factory) : IClassFixture<Rout
         Assert.False(created.GetProperty("sent").TryGetProperty("EventId", out _));
         Assert.Equal(JsonValueKind.Array, created.GetProperty("conflicts").ValueKind);
 
-        Assert.Equal("ignored", Text(await Upsert(building, values: new Dictionary<string, string> { [Name] = "RONDO" }), "result"));
+        Assert.Equal("ignored", Text(await Upsert(building, values: new Dictionary<string, string> { [Name] = "RIVERSIDE" }), "result"));
         await Upsert(storey, Storey);
 
         var related = await Send(GraphEventTypes.RelationUpserted, new { Subject = building, Predicate = HasStorey, Object = storey }, sample: "SendResult");

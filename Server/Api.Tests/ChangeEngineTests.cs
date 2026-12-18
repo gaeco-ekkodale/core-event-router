@@ -71,7 +71,7 @@ public sealed class ChangeEngineTests
     public void ABatch_IsAppliedAsAWhole_AndPublishesNodesThenRelationsThenBatchApplied()
     {
         var result = Batch(Excel,
-            Upsert("b1", values: Values((Name, "RONDO"), (Hoehe, "12"))),
+            Upsert("b1", values: Values((Name, "RIVERSIDE"), (Hoehe, "12"))),
             Relation("b1", "s1"),
             Upsert("s1", Storey));
 
@@ -94,7 +94,7 @@ public sealed class ChangeEngineTests
         // Created at 1, the relation appearing changed the subject once more.
         Assert.Equal(2, Node("b1").Version);
         Assert.Equal(1, Node("s1").Version);
-        Assert.Equal("RONDO", Value("b1", Name));
+        Assert.Equal("RIVERSIDE", Value("b1", Name));
         Assert.Equal(1, Node("b1").Properties[Name].Contributions[Excel].Version);
     }
 
@@ -150,13 +150,13 @@ public sealed class ChangeEngineTests
     [Fact]
     public void ASingleChange_IsABatchOfOne_AndEchoesItsNodeWhenItChangesNothing()
     {
-        var result = Single(Upsert("b1", values: Values((Name, "RONDO"))));
+        var result = Single(Upsert("b1", values: Values((Name, "RIVERSIDE"))));
 
         Assert.Equal(DecisionOutcome.Accepted, result.Outcome);
         Assert.Empty(Of(result, GraphEventTypes.BatchApplied));
         Assert.Equal(result.Unit.EventId, StateOf(result).CausedBy);
 
-        var again = Single(Upsert("b1", values: Values((Name, "RONDO"))));
+        var again = Single(Upsert("b1", values: Values((Name, "RIVERSIDE"))));
         Assert.Equal(DecisionOutcome.Ignored, again.Outcome);
         var echo = StateOf(again);
         Assert.Equal((again.Unit.EventId, 1L), (echo.CausedBy, echo.Version));
@@ -248,7 +248,7 @@ public sealed class ChangeEngineTests
     public void ASnapshotBatch_ReplacesEverythingItsSourceDeliveredBefore()
     {
         Batch(Excel,
-            Upsert("b1", values: Values((Name, "RONDO"), (Hoehe, "12"))),
+            Upsert("b1", values: Values((Name, "RIVERSIDE"), (Hoehe, "12"))),
             Upsert("s1", Storey, Values((Name, "EG"))),
             Upsert("s2", Storey),
             Relation("b1", "s1"),
@@ -257,13 +257,13 @@ public sealed class ChangeEngineTests
         Single(Upsert("b9"), ExcelB);
 
         var result = Batch(Excel,
-            Upsert("b1", values: Values((Name, "RONDO"))),
+            Upsert("b1", values: Values((Name, "RIVERSIDE"))),
             Upsert("s2", Storey),
             Relation("b1", "s2"));
 
         Assert.Equal(DecisionOutcome.Accepted, result.Outcome);
         Assert.Equal(NodeStatus.Active, Node("b1").Status);
-        Assert.Equal(("RONDO", null, "1999"), (Value("b1", Name), Value("b1", Hoehe), Value("b1", Baujahr)));
+        Assert.Equal(("RIVERSIDE", null, "1999"), (Value("b1", Name), Value("b1", Hoehe), Value("b1", Baujahr)));
         // No other source knows s1: it is deleted, with its relation.
         Assert.Null(_graph.Node("s1"));
         Assert.Equal(NodeStatus.Active, Node("s2").Status);
@@ -424,7 +424,7 @@ public sealed class ChangeEngineTests
     [Fact]
     public void ANodeDeletedByItsLastSource_IsDeletedForGood_AndALaterDeliveryCreatesItAnewAtVersionOne()
     {
-        Single(Upsert("b1", values: Values((Name, "RONDO"))));
+        Single(Upsert("b1", values: Values((Name, "RIVERSIDE"))));
         Single(Upsert("b1", values: Values((Hoehe, "12"))));
         var deleted = Single(Delete("b1"));
 
@@ -561,14 +561,14 @@ public sealed class ChangeEngineTests
         Single(Upsert("b1"), Instance);
         Single(Upsert("b1", status: NodeStatus.Archived), Instance, basedOn: 1);
 
-        Assert.Equal(DecisionOutcome.Conflict, Single(Upsert("b1", values: Values((Name, "RONDO")))).Outcome);
-        Single(Upsert("b1", values: Values((Name, "RONDO 2"))));
+        Assert.Equal(DecisionOutcome.Conflict, Single(Upsert("b1", values: Values((Name, "RIVERSIDE")))).Outcome);
+        Single(Upsert("b1", values: Values((Name, "RIVERSIDE 2"))));
         // Asserting the node again changes no value: no conflict.
         Single(Upsert("b1"), ExcelB);
 
         Assert.Equal(NodeStatus.Archived, Node("b1").Status);
         Assert.Contains(Excel, Node("b1").Existence.Keys);
-        Assert.Equal("RONDO 2", Value("b1", Name));
+        Assert.Equal("RIVERSIDE 2", Value("b1", Name));
         var conflict = OnlyConflict();
         Assert.Equal((ConflictKind.Archive, "active", Excel, ConflictStatus.Open), (conflict.Kind, conflict.Other.Value, conflict.Other.Source, conflict.Status));
     }

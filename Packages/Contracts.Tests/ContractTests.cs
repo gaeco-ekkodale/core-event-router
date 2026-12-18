@@ -24,10 +24,10 @@ public sealed class ContractTests
         var json = GraphJson.Serialize(new NodeUpserted
         {
             UseCaseId = UseCase, NodeId = "n1", Classification = "Building", BasedOn = 0,
-            Values = new Dictionary<string, string?> { ["Name"] = "Rondo", ["Farbe"] = null },
+            Values = new Dictionary<string, string?> { ["Name"] = "Riverside", ["Farbe"] = null },
         });
 
-        Assert.Equal("""{"UseCaseId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","BasedOn":0,"NodeId":"n1","Classification":"Building","Values":{"Name":"Rondo","Farbe":null}}""", json);
+        Assert.Equal("""{"UseCaseId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","BasedOn":0,"NodeId":"n1","Classification":"Building","Values":{"Name":"Riverside","Farbe":null}}""", json);
         var read = Assert.IsType<NodeUpserted>(GraphJson.DeserializeInbox(GraphEventTypes.NodeUpserted, json.ToLowerInvariant()));
         Assert.Null(read.Values!["farbe"]);
         Assert.Equal(UseCase, read.UseCaseId);

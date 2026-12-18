@@ -9,8 +9,8 @@
 # under that license.
 
 # Local development: host ports, http URLs inside the Docker network and build-from-source.
-# `docker compose up` merges this file with docker-compose.yml, and the job package of
-# tools-app-registry merges both into the packaged -local variant.
+# `docker compose up` merges this file with docker-compose.yml, and the packaging job
+# merges both into the packaged -local variant.
 name: eventrouter
 services:
   event-router-postgres:
@@ -45,6 +45,6 @@ services:
 
 secrets:
   nugetconfig:
-    # The shared nuget.config of the Gaeco repository, whose submodule the router is, as in the other services;
-    # it names the gaeco feed the Gaeco.* packages come from.
-    file: ../../_docker/docker-compose-files/nuget.config
+    # A nuget.config with feed credentials: _docker/nuget.config (git-ignored, from
+    # nuget.config.example).
+    file: ./nuget.config

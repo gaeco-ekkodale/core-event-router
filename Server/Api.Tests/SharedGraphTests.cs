@@ -35,7 +35,7 @@ public sealed class SharedGraphTests : PostgresTest
         var processor = Processor(_graph);
         await processor.ProcessMessagesAsync(
         [
-            Message(Upsert("b1", values: Values((Name, "RONDO"), (Hoehe, "12"))), batchId: "r1"),
+            Message(Upsert("b1", values: Values((Name, "RIVERSIDE"), (Hoehe, "12"))), batchId: "r1"),
             Message(Upsert("s1", Storey, Values((Name, "EG"))), batchId: "r1"),
             Message(Relation("b1", "s1"), batchId: "r1"),
             Message(Completed("r1")),
@@ -63,7 +63,7 @@ public sealed class SharedGraphTests : PostgresTest
         Assert.Equal([GraphEventTypes.NodeUpserted, GraphEventTypes.BatchApplied], SentTo(B).Select(m => m.EventType));
         var forB = State(SentTo(B)[0]);
         Assert.Equal(("b1", forA.Version), (forB.NodeId, forB.Version));
-        Assert.Equal(new Dictionary<string, string?> { [Name] = "RONDO" }, forB.Values);
+        Assert.Equal(new Dictionary<string, string?> { [Name] = "RIVERSIDE" }, forB.Values);
         Assert.Equal([Name], forB.Sources.Keys);
         Assert.Equal(GraphKeys.Batch("r1"), SentTo(B)[1].Key);
         Assert.Equal([A, B], (await Scalar<Guid[]>("SELECT use_cases FROM batch WHERE batch_id = 'r1'")).Order());
@@ -91,7 +91,7 @@ public sealed class SharedGraphTests : PostgresTest
         Assert.Contains($"may not write {Storey}", Assert.Single(batch.Results["e-storey"].Reasons));
         Assert.Contains($"may not read {Storey}", Assert.Single(batch.Results["e-relation"].Reasons));
         var saved = (await SavedAsync()).Node("b1")!;
-        Assert.Equal(("RONDO", "12"), (saved.Properties[Name].Value, saved.Properties[Hoehe].Value));
+        Assert.Equal(("RIVERSIDE", "12"), (saved.Properties[Name].Value, saved.Properties[Hoehe].Value));
         // The sender sees its rejected change through its node, as far as it may read it.
         Assert.All(Sender.Sent, m => Assert.Equal(GraphTopics.Current(B), m.Topic));
         Assert.Equal(["e-hoehe", "e-relation"], Sender.Sent.Select(m => State(m).CausedBy).Order());
@@ -162,11 +162,13 @@ public sealed class SharedGraphTests : PostgresTest
         await processor.ProcessMessagesAsync([Message(Completed("ra2"), ExcelB)], CancellationToken.None);
         await processor.ProcessReadyBatchesAsync(CancellationToken.None);
 
+        // b1 had no other source, so it is deleted for good; b2, delivered through B, stays.
         var saved = await SavedAsync();
-        Assert.Equal(NodeStatus.Archived, saved.Node("b1")!.Status);
+        Assert.Null(saved.Node("b1"));
         Assert.Equal(NodeStatus.Active, saved.Node("b2")!.Status);
         Assert.Equal([ProvenanceTokens.Token(B, ExcelB)], await Scalar<string[]>("SELECT provenance FROM node WHERE id = 'b2'"));
-        Assert.Empty(await Scalar<string[]>("SELECT provenance FROM node WHERE id = 'b1'"));
+        Assert.Equal(0L, await Scalar<long>("SELECT count(*) FROM node WHERE id = 'b1'"));
+        Assert.Contains(SentTo(A), m => m.Key == GraphKeys.Node("b1") && m.EventType == GraphEventTypes.NodeDeleted);
         Assert.Equal(2L, await Scalar<long>("SELECT count(*) FROM source_use_case"));
     }
 }

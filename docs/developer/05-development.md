@@ -43,5 +43,4 @@ against a real broker (Testcontainers, `apache/kafka:3.7.2`, skipped without Doc
 tombstones too, and the transactions of the state producer. The debug API is tested over HTTP
 (`DebugApiTests`, with a test login, without Kafka).
 
-The NUKE build, as the pipelines run it: `./build.ps1 <Target>` (targets from the package
-`Gaeco.Pipelines.Build`).
+The CI build (`build/`, `_pipeline/`) is not part of the public repository.

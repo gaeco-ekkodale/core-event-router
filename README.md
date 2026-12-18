@@ -44,7 +44,7 @@ batches and reading rules, for any Kafka client in any language. All topics as A
 | `Packages/Contracts`, `Packages/Projection` | The NuGet packages |
 | `docs/` | User guide of the debug plugin; developer docs: architecture, contract, AsyncAPI, JSON Schemas |
 | `_docker/` | The package for the AppOrchestrator: `manifest.yaml`, `docker-compose.yml`, `.env.schema*.yaml` |
-| `build/`, `_pipeline/` | NUKE build on the shared package `Gaeco.Pipelines.Build`, Azure Pipelines |
+| `build/`, `_pipeline/` | The CI build; not part of the public repository |
 
 ## Develop locally
 
@@ -54,6 +54,10 @@ Next to a running gaeco platform, from `_docker/`:
 cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.override.yml up -d --build
 ```
+
+The server image restores the `Gaeco.*` packages with the build secret `nugetconfig`
+(`_docker/nuget.config`): copy `_docker/nuget.config.example` to
+`_docker/nuget.config` and add a GitHub token with `read:packages`.
 
 Ports on `127.0.0.1`: server `5260`, plugin `5261`, Postgres `5462`. Tests: `dotnet test
 Gaeco.EventRouter.slnx` (the Postgres and Kafka tests need `EVENTROUTER_TEST_POSTGRES` and Docker);

@@ -36,7 +36,7 @@ public sealed class RightsFanoutTests : PostgresTest
         var processor = Processor(_graph);
         await processor.ProcessMessagesAsync(
         [
-            Message(Upsert("b1", values: Values((Name, "RONDO"), (Hoehe, "12"))), batchId: "r1"),
+            Message(Upsert("b1", values: Values((Name, "RIVERSIDE"), (Hoehe, "12"))), batchId: "r1"),
             Message(Upsert("b2", values: Values((Name, "PRISMA"), (Hoehe, "30"))), batchId: "r1"),
             Message(Upsert("s1", Storey, Values((Name, "EG"))), batchId: "r1"),
             Message(Relation("b1", "s1"), batchId: "r1"),

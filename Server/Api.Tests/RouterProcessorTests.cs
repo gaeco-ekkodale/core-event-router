@@ -46,7 +46,7 @@ public sealed class RouterProcessorTests : PostgresTest
 
         await processor.ProcessMessagesAsync(
         [
-            Message(Upsert("b1", values: Values((Name, "RONDO"))), batchId: "r1", actor: "sub-alice"),
+            Message(Upsert("b1", values: Values((Name, "RIVERSIDE"))), batchId: "r1", actor: "sub-alice"),
             Message(Relation("b1", "s1"), batchId: "r1"),
         ], CancellationToken.None);
 
@@ -576,7 +576,7 @@ public sealed class RouterProcessorTests : PostgresTest
         var processor = Processor(_graph);
         var eventId = Guid.NewGuid().ToString();
 
-        var read = await processor.ProcessMessagesAsync([Message(Upsert("b1", values: Values((Name, "RONDO"))), eventId: eventId)], CancellationToken.None);
+        var read = await processor.ProcessMessagesAsync([Message(Upsert("b1", values: Values((Name, "RIVERSIDE"))), eventId: eventId)], CancellationToken.None);
         Assert.Equal(DecisionOutcome.Accepted, read.Results[eventId].Outcome);
         Assert.Equal(eventId, GraphJson.Deserialize<NodeState>(Assert.Single(Sender.Sent).Value!)!.CausedBy);
         Assert.Equal(BatchStatus.Applied, (await BatchRow(eventId)).Status);
@@ -584,7 +584,7 @@ public sealed class RouterProcessorTests : PostgresTest
 
         var again = await processor.ProcessMessagesAsync([Message(Upsert("b1", values: Values((Name, "other"))), eventId: eventId)], CancellationToken.None);
         Assert.Empty(again.Results);
-        Assert.Equal("RONDO", (await SavedAsync()).Node("b1")!.Properties[Name].Value);
+        Assert.Equal("RIVERSIDE", (await SavedAsync()).Node("b1")!.Properties[Name].Value);
 
         // An event id counts per module: another module may use the same.
         var other = await processor.ProcessMessagesAsync([Message(Upsert("b2"), Instance, eventId: eventId)], CancellationToken.None);

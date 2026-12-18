@@ -71,7 +71,7 @@ Instance ─▶ ekkodale.gaeco.graph.inbox.core-instance ┘   ▲     └─▶
    `^(core|app)-[a-z][a-z0-9]*(-[a-z0-9]+)*$`; the `app.client` value of a registered app is a module, and this full
    id `app-<slug>` names your inbox and your topics, so an app never reaches the topics of a platform service
    `core-<slug>` (e.g. `core-use-case`). Further clients of your app are `app-<slug>-<part>` and get no module
-   rights. Slugs are unique across `core-` and `app-`; the AppRegistry reserves yours for your package when you
+   rights. Slugs are unique across `core-` and `app-`; the package registry reserves yours for your package when you
    publish it, and `graph` and `debug` are reserved.
    Locally, set `KEYCLOAK_CLIENT_SECRET` to your dev secret in `.env`. The client may appear only after your service started: keep requesting the token until it
    works (librdkafka's OIDC login retries by itself) instead of giving up at the start.
@@ -651,7 +651,5 @@ What a reader does beyond the rules above, the same way the gaeco packages do it
    ([conflicts](#conflicts)).
 2. **No history.** The state topics hold the current graph; who changed what and when is not part of
    this contract.
-3. **Inboxes are readable by every app.** The Read ACL on `ekkodale.gaeco.` lets every app with Kafka
-   access read every inbox: unfiltered changes, outside any use case's rights.
-4. **One partition per topic.** The inbox key is the (sub-)source, so more partitions would not change
+3. **One partition per topic.** The inbox key is the (sub-)source, so more partitions would not change
    what writers send.
